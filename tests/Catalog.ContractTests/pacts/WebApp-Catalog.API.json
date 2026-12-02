@@ -1,0 +1,129 @@
+{
+  "consumer": {
+    "name": "WebApp"
+  },
+  "interactions": [
+    {
+      "description": "a request for catalog brands",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "catalog brands exist"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/catalog/catalogBrands",
+        "query": {
+          "api-version": [
+            "2.0"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "content": [
+            {
+              "brand": ".NET",
+              "id": 1
+            },
+            {
+              "brand": "Other",
+              "id": 2
+            }
+          ],
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "description": "a request for catalog item 1",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "catalog item with id 1 exists"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/catalog/items/1",
+        "query": {
+          "api-version": [
+            "2.0"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "content": {
+            "catalogBrand": {
+              "brand": ".NET",
+              "id": 1
+            },
+            "catalogBrandId": 1,
+            "catalogType": {
+              "id": 1,
+              "type": "T-Shirt"
+            },
+            "catalogTypeId": 1,
+            "description": "A hoodie featuring the .NET Bot",
+            "id": 1,
+            "name": ".NET Bot Black Hoodie",
+            "price": 19.5
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.description": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.4.27",
+      "models": "1.2.8"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "Catalog.API"
+  }
+}
