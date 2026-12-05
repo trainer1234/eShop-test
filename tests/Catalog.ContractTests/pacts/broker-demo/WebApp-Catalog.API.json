@@ -1,0 +1,158 @@
+{
+  "consumer": {
+    "name": "WebApp"
+  },
+  "interactions": [
+    {
+      "description": "a request for catalog item 1 published via oss pact broker",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "catalog item exists",
+          "params": {
+            "id": 1
+          }
+        }
+      ],
+      "request": {
+        "headers": {
+          "Accept": [
+            "application/json"
+          ]
+        },
+        "method": "GET",
+        "path": "/api/catalog/items/1",
+        "query": {
+          "api-version": [
+            "2.0"
+          ]
+        }
+      },
+      "response": {
+        "body": {
+          "content": {
+            "catalogBrand": {
+              "brand": ".NET",
+              "id": 1
+            },
+            "catalogBrandId": 1,
+            "catalogType": {
+              "id": 1,
+              "type": "T-Shirt"
+            },
+            "catalogTypeId": 1,
+            "description": "A hoodie featuring the .NET Bot",
+            "id": 1,
+            "name": ".NET Bot Black Hoodie",
+            "price": 19.5
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json; charset=utf-8"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.catalogBrand.brand": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.catalogBrand.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.catalogBrandId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.catalogType.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.catalogType.type": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.catalogTypeId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.description": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "integer"
+                }
+              ]
+            },
+            "$.name": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.price": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.4.27",
+      "models": "1.2.8"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "Catalog.API"
+  }
+}
