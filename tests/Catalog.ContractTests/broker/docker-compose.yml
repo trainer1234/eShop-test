@@ -1,0 +1,40 @@
+# Local OSS Pact Broker for Catalog.ContractTests broker demos.
+# Start:  docker compose -f tests/Catalog.ContractTests/broker/docker-compose.yml up -d
+# UI:     http://localhost:9292
+# Stop:   docker compose -f tests/Catalog.ContractTests/broker/docker-compose.yml down -v
+#
+# Demo only — no auth. Do not use this compose as-is in production.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+    volumes:
+      - pact-broker-postgres:/var/lib/postgresql/data
+
+  pact-broker:
+    image: pactfoundation/pact-broker:latest
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "9292:9292"
+    environment:
+      PACT_BROKER_PORT: "9292"
+      PACT_BROKER_DATABASE_URL: postgres://postgres:password@postgres/postgres
+      PACT_BROKER_DATABASE_CONNECT_MAX_RETRIES: "10"
+      PACT_BROKER_PUBLIC_HEARTBEAT: "true"
+      PACT_BROKER_LOG_LEVEL: INFO
+      # Allow calls from host tests and in-compose clients.
+      PACT_BROKER_BASE_URL: http://localhost:9292 http://pact-broker:9292 http://host.docker.internal:9292
+
+volumes:
+  pact-broker-postgres:
