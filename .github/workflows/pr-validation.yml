@@ -16,14 +16,38 @@ on:
       - 'tests/ClientApp.UnitTests/**'
       - '.github/workflows/pr-validation-maui.yml'
 
-jobs:  
+jobs:
   test:
-    runs-on: ubuntu-latest    
+    runs-on: ubuntu-latest
+    env:
+      # Used by Catalog.ContractTests OSS broker demos (skip locally if broker is down).
+      PACT_BROKER_BASE_URI: http://localhost:9292/
+      PACT_BROKER_CONSUMER_VERSION: ${{ github.sha }}
+      PACT_BROKER_PROVIDER_VERSION: ${{ github.sha }}
+      PACT_BROKER_BRANCH: ci
     steps:
       - uses: actions/checkout@v4
       - name: Setup .NET (global.json)
         uses: actions/setup-dotnet@v3
-      - name: Build 
+      - name: Start OSS Pact Broker
+        run: docker compose -f tests/Catalog.ContractTests/broker/docker-compose.yml up -d
+      - name: Wait for Pact Broker heartbeat
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:9292/diagnostic/status/heartbeat >/dev/null; then
+              echo "Pact Broker is ready"
+              exit 0
+            fi
+            echo "Waiting for Pact Broker... ($i)"
+            sleep 2
+          done
+          echo "Pact Broker did not become ready in time"
+          docker compose -f tests/Catalog.ContractTests/broker/docker-compose.yml logs
+          exit 1
+      - name: Build
         run: dotnet build eShop.Web.slnf
       - name: Test
         run: dotnet test --solution eShop.Web.slnf --no-build --no-progress --output detailed
+      - name: Stop OSS Pact Broker
+        if: always()
+        run: docker compose -f tests/Catalog.ContractTests/broker/docker-compose.yml down -v
