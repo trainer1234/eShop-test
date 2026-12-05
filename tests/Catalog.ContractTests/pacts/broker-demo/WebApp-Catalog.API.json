@@ -43,7 +43,7 @@
             "catalogTypeId": 1,
             "description": "A hoodie featuring the .NET Bot",
             "id": 1,
-            "name": ".NET Bot Black Hoodie",
+            "name": "BROKER_UI_FAILURE_DEMO",
             "price": 19.5
           },
           "contentType": "application/json",
@@ -117,14 +117,6 @@
               "matchers": [
                 {
                   "match": "integer"
-                }
-              ]
-            },
-            "$.name": {
-              "combine": "AND",
-              "matchers": [
-                {
-                  "match": "type"
                 }
               ]
             },
