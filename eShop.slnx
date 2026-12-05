@@ -22,6 +22,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Testing.Common/Testing.Common.csproj" />
+    <Project Path="tests/Catalog.ContractTests.Common/Catalog.ContractTests.Common.csproj" />
     <Project Path="tests/Basket.UnitTests/Basket.UnitTests.csproj" />
     <Project Path="tests/Catalog.FunctionalTests/Catalog.FunctionalTests.csproj" />
     <Project Path="tests/Catalog.ContractTests/Catalog.ContractTests.csproj" />

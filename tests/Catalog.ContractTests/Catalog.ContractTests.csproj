@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Catalog.ContractTests.Common\Catalog.ContractTests.Common.csproj" />
     <ProjectReference Include="..\..\src\Catalog.API\Catalog.API.csproj" />
     <ProjectReference Include="..\..\src\WebAppComponents\WebAppComponents.csproj" />
   </ItemGroup>

@@ -20,6 +20,7 @@
       "src\\eShop.AppHost\\eShop.AppHost.csproj",
       "src\\eShop.ServiceDefaults\\eShop.ServiceDefaults.csproj",
       "tests\\Testing.Common\\Testing.Common.csproj",
+      "tests\\Catalog.ContractTests.Common\\Catalog.ContractTests.Common.csproj",
       "tests\\Basket.UnitTests\\Basket.UnitTests.csproj",
       "tests\\Catalog.FunctionalTests\\Catalog.FunctionalTests.csproj",
       "tests\\Catalog.ContractTests\\Catalog.ContractTests.csproj",
