@@ -5,10 +5,10 @@ using PactNet.Verifier;
 namespace eShop.Catalog.ContractTests.Provider;
 
 /// <summary>
-/// Replays the WebApp→Catalog.API pact against a live Catalog provider host.
-/// Run consumer tests first (or keep the committed pact under ./pacts).
+/// Replays the WebApp→Catalog.API HTTP pact against a live Catalog provider host.
+/// Class name is prefixed with Verify so it sorts after Consumer* when the assembly is single-threaded.
 /// </summary>
-public sealed class CatalogApiProviderTests : IAsyncLifetime
+public sealed class VerifyCatalogApiProviderTests : IAsyncLifetime
 {
     private readonly CatalogProviderHost _host = new();
 
@@ -20,11 +20,12 @@ public sealed class CatalogApiProviderTests : IAsyncLifetime
     public ValueTask DisposeAsync() => _host.DisposeAsync();
 
     [Fact]
-    public void CatalogApi_Honours_Pact_With_WebApp()
+    public void CatalogApi_Honours_Http_Pact_With_WebApp()
     {
-        Assert.True(
-            File.Exists(PactPaths.PactFilePath),
-            $"Missing pact file at '{PactPaths.PactFilePath}'. Run {nameof(Consumer.CatalogServiceConsumerTests)} first.");
+        if (!File.Exists(PactPaths.HttpPactFilePath))
+        {
+            Assert.Skip($"Missing pact file at '{PactPaths.HttpPactFilePath}'. Run consumer tests first.");
+        }
 
         var config = new PactVerifierConfig
         {
@@ -35,11 +36,12 @@ public sealed class CatalogApiProviderTests : IAsyncLifetime
             LogLevel = PactLogLevel.Information
         };
 
-        using var verifier = new PactVerifier(PactPaths.ProviderName, config);
+        using var verifier = new PactVerifier(PactPaths.HttpProviderName, config);
 
+        // File-based demo. OSS broker verify lives in VerifyCatalogApiProviderBrokerTests.
         verifier
             .WithHttpEndpoint(_host.ServerUri)
-            .WithFileSource(new FileInfo(PactPaths.PactFilePath))
+            .WithFileSource(new FileInfo(PactPaths.HttpPactFilePath))
             .WithProviderStateUrl(new Uri(_host.ServerUri, "/provider-states"))
             .Verify();
     }

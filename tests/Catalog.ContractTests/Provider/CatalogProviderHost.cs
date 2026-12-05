@@ -57,19 +57,7 @@ internal sealed class CatalogProviderHost : IAsyncDisposable
 
         app.MapPost("/provider-states", (ProviderState state) =>
         {
-            switch (state.State)
-            {
-                case "catalog item with id 1 exists":
-                    _repository.SeedItemWithId1();
-                    break;
-                case "catalog brands exist":
-                    _repository.SeedBrands();
-                    break;
-                default:
-                    _repository.Reset();
-                    break;
-            }
-
+            ApplyProviderState(state);
             return Results.Ok();
         });
 
@@ -83,6 +71,48 @@ internal sealed class CatalogProviderHost : IAsyncDisposable
 
         ServerUri = new Uri(addresses.Single());
         _app = app;
+    }
+
+    private void ApplyProviderState(ProviderState state)
+    {
+        switch (state.State)
+        {
+            case CatalogPactGlossary.States.CatalogItemExists:
+            case CatalogPactGlossary.States.CatalogItemWithId1Exists:
+            {
+                var id = int.TryParse(state.GetParam(CatalogPactGlossary.StateParams.Id), out var parsed) ? parsed : 1;
+                _repository.SeedItem(id);
+                break;
+            }
+            case CatalogPactGlossary.States.CatalogItemDoesNotExist:
+                _repository.SeedEmpty();
+                break;
+            case CatalogPactGlossary.States.CatalogItemsExistForBrand:
+            {
+                var brandId = int.TryParse(state.GetParam(CatalogPactGlossary.StateParams.BrandId), out var parsed) ? parsed : 1;
+                _repository.SeedItemsForBrand(brandId);
+                break;
+            }
+            case CatalogPactGlossary.States.CatalogItemsExistForIds:
+            {
+                var rawIds = state.GetParam(CatalogPactGlossary.StateParams.Ids);
+                var ids = rawIds is not null
+                    ? rawIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(int.Parse)
+                    : [1, 2];
+                _repository.SeedItemsForIds(ids);
+                break;
+            }
+            case CatalogPactGlossary.States.CatalogBrandsExist:
+                _repository.SeedBrands();
+                break;
+            case CatalogPactGlossary.States.NoCatalogBrandsExist:
+                _repository.SeedEmpty();
+                break;
+            default:
+                _repository.Reset();
+                break;
+        }
     }
 
     public async ValueTask DisposeAsync()
