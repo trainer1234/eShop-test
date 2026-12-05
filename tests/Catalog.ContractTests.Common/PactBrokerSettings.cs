@@ -124,6 +124,48 @@ public static class PactBrokerSettings
     }
 
     /// <summary>
+    /// Waits until the broker has a pact for <paramref name="consumer"/>→<paramref name="provider"/>
+    /// on <see cref="Branch"/> (latest). Avoids provider verify racing ahead of consumer publish in CI.
+    /// </summary>
+    public static async Task WaitForPublishedPactAsync(
+        string consumer = PactPaths.HttpConsumerName,
+        string provider = PactPaths.HttpProviderName,
+        TimeSpan? timeout = null,
+        Uri? brokerUri = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = EnsureTrailingSlash(brokerUri ?? EffectiveBaseUri);
+        var path =
+            $"pacts/provider/{Uri.EscapeDataString(provider)}/consumer/{Uri.EscapeDataString(consumer)}/branch/{Uri.EscapeDataString(Branch)}/latest";
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(60));
+
+        using var client = CreateHttpClient(uri);
+
+        while (DateTime.UtcNow < deadline)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using var response = await client.GetAsync(path, cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // Broker may still be settling after publish.
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+
+        throw new TimeoutException(
+            $"Timed out waiting for pact '{consumer}' → '{provider}' on branch '{Branch}' at '{uri}{path}'. " +
+            "Run the consumer broker publish test first (or check PACT_BROKER_BRANCH).");
+    }
+
+    /// <summary>
     /// Publishes a local pact JSON to the OSS broker (HTTP API), then records the consumer branch.
     /// Prefer the <c>pact-broker publish</c> CLI in real CI; this keeps the demo self-contained.
     /// </summary>

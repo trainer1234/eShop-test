@@ -38,7 +38,7 @@ public sealed class VerifyCatalogApiProviderTests : IAsyncLifetime
 
         using var verifier = new PactVerifier(PactPaths.HttpProviderName, config);
 
-        // File-based demo. OSS broker verify lives in VerifyCatalogApiProviderBrokerTests.
+        // File-based demo. OSS broker publish+verify lives in CatalogOssBrokerEndToEndTests.
         verifier
             .WithHttpEndpoint(_host.ServerUri)
             .WithFileSource(new FileInfo(PactPaths.HttpPactFilePath))

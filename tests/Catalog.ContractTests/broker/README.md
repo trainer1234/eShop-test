@@ -2,8 +2,7 @@
 
 Local open-source [Pact Broker](https://github.com/pact-foundation/pact_broker) used by:
 
-- `Consumer/CatalogServiceConsumerBrokerTests` — generate + publish a pact
-- `Provider/VerifyCatalogApiProviderBrokerTests` — verify Catalog.API from the broker
+- `Broker/CatalogOssBrokerEndToEndTests` — generate + publish a pact, then verify Catalog.API from the broker (one sequential test so CI cannot race the two halves)
 
 File-based demos (`CatalogServiceConsumerTests`, `VerifyCatalogApiProviderTests`, …) stay independent.
 
@@ -19,7 +18,7 @@ Heartbeat: http://localhost:9292/diagnostic/status/heartbeat
 ## Run broker contract tests
 
 ```bash
-dotnet test tests/Catalog.ContractTests/Catalog.ContractTests.csproj -- --filter-class "*BrokerTests"
+dotnet test tests/Catalog.ContractTests/Catalog.ContractTests.csproj -- --filter-class "*CatalogOssBrokerEndToEndTests"
 ```
 
 Or run the full contract suite — broker tests **skip** when the broker is down.

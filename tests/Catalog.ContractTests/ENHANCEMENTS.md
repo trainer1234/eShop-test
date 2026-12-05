@@ -14,8 +14,7 @@ Tracked follow-ups beyond the local file-based Pact demo.
 ### What is in this repo
 
 - Docker Compose: `broker/docker-compose.yml` (+ `broker/README.md`)
-- Consumer publish: `CatalogServiceConsumerBrokerTests`
-- Provider verify from broker: `VerifyCatalogApiProviderBrokerTests`
+- Broker publish + verify (sequential): `CatalogOssBrokerEndToEndTests`
 - Shared helpers: `PactBrokerSettings` (`IsBrokerAvailableAsync`, `PublishPactAsync`, `ConfigureBrokerSource`)
 
 CI: `pr-validation.yml` starts the compose stack and runs broker publish/verify (branch `ci`).
@@ -39,7 +38,7 @@ HTTP (`WebApp` → `Catalog.API`):
 
 DTO + matcher hybrid (separate demo): `CatalogServiceConsumerDtoMatcherTests` + `CatalogPactBodies.Like(...)`.
 Shared-library helpers (separate demo): `CatalogServiceConsumerSharedHelpersTests`.
-OSS broker publish/verify (separate demo): `CatalogServiceConsumerBrokerTests` + `VerifyCatalogApiProviderBrokerTests`.
+OSS broker publish/verify (single sequential demo): `CatalogOssBrokerEndToEndTests`.
 Keep `CatalogServiceConsumerTests` as the simple inline-matcher example.
 
 Shared library: `Catalog.ContractTests.Common` centralises glossary, pact paths, broker settings,

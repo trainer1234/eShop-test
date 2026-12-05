@@ -1,22 +1,26 @@
 using System.Net.Http.Headers;
 using Asp.Versioning;
 using Asp.Versioning.Http;
+using eShop.Catalog.ContractTests.Consumer;
+using eShop.Catalog.ContractTests.Provider;
 using eShop.WebAppComponents.Catalog;
 using eShop.WebAppComponents.Services;
 using PactNet;
+using PactNet.Infrastructure.Outputters;
+using PactNet.Verifier;
 
-namespace eShop.Catalog.ContractTests.Consumer;
+namespace eShop.Catalog.ContractTests.Broker;
 
 /// <summary>
-/// OSS Pact Broker consumer demo: generate a small WebApp→Catalog.API pact, then publish it
-/// to the local broker (Docker Compose under <c>broker/</c>).
-/// Skips when the broker is not reachable. Keep file-based demos in the other consumer classes.
+/// Single sequential OSS broker demo: publish then verify in one test so CI cannot
+/// race the two halves (Microsoft.Testing.Platform may not honour class-name order).
 /// </summary>
-public sealed class CatalogServiceConsumerBrokerTests
+public sealed class CatalogOssBrokerEndToEndTests : IAsyncLifetime
 {
+    private readonly CatalogProviderHost _host = new();
     private readonly IPactBuilderV4 _pact;
 
-    public CatalogServiceConsumerBrokerTests()
+    public CatalogOssBrokerEndToEndTests()
     {
         Directory.CreateDirectory(PactPaths.BrokerDemoPactDirectory);
 
@@ -32,8 +36,12 @@ public sealed class CatalogServiceConsumerBrokerTests
             .WithHttpInteractions();
     }
 
+    public async ValueTask InitializeAsync() => await _host.StartAsync();
+
+    public ValueTask DisposeAsync() => _host.DisposeAsync();
+
     [Fact]
-    public async Task GetCatalogItem_PublishesPactToOssBroker()
+    public async Task Publish_Then_Provider_Verifies_Against_OssBroker()
     {
         var cancellationToken = Xunit.TestContext.Current.CancellationToken;
 
@@ -70,6 +78,24 @@ public sealed class CatalogServiceConsumerBrokerTests
         await PactBrokerSettings.PublishPactAsync(
             new FileInfo(PactPaths.BrokerDemoHttpPactFilePath),
             cancellationToken: cancellationToken);
+
+        await PactBrokerSettings.WaitForPublishedPactAsync(cancellationToken: cancellationToken);
+
+        var verifierConfig = new PactVerifierConfig
+        {
+            Outputters = new List<IOutput>
+            {
+                new ConsolePactOutput()
+            },
+            LogLevel = PactLogLevel.Information
+        };
+
+        using var verifier = new PactVerifier(PactPaths.HttpProviderName, verifierConfig);
+
+        PactBrokerSettings
+            .ConfigureBrokerSource(verifier.WithHttpEndpoint(_host.ServerUri))
+            .WithProviderStateUrl(new Uri(_host.ServerUri, "/provider-states"))
+            .Verify();
     }
 
     private static CatalogService CreateCatalogService(Uri mockServerUri)
