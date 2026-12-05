@@ -1,7 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="420" height="640" viewBox="0 0 420 640" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="680" viewBox="0 0 420 680" role="img" aria-labelledby="title desc">
   <title id="title">Pact Broker share path</title>
-  <desc id="desc">Vertical flow: consumer tests, publish, Pact Broker, fetch, provider verification</desc>
-  <rect width="420" height="640" fill="#ffffff"/>
+  <desc id="desc">Vertical flow: consumer tests and publish to Pact Broker; provider fetches from and publishes verification results back to the broker</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowUp" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect width="420" height="680" fill="#ffffff"/>
   <text x="210" y="36" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#1e293b">Sharing contracts via a broker</text>
 
   <rect x="40" y="56" width="340" height="72" rx="12" fill="#f1f5f9" stroke="#1e3a5f" stroke-width="2"/>
@@ -18,24 +26,28 @@
   <text x="210" y="284" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a5f">3. Pact Broker</text>
   <text x="210" y="306" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Stores pacts and verification results</text>
   <text x="210" y="324" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#64748b">Open-source or managed (e.g. PactFlow)</text>
-  <path d="M210 336 v16" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
-  <rect x="40" y="360" width="340" height="72" rx="12" fill="#f1f5f9" stroke="#1e3a5f" stroke-width="2"/>
-  <text x="210" y="392" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a5f">4. Provider fetches pacts</text>
-  <text x="210" y="414" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Selectors: latest, branch, consumer…</text>
-  <path d="M210 432 v16" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <!-- Provider points to broker: fetch -->
+  <path d="M70 360 v-8" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="88" y="352" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748b">fetch</text>
+  <path d="M70 360 v20" stroke="#64748b" stroke-width="2"/>
 
-  <rect x="40" y="456" width="340" height="88" rx="12" fill="#f1f5f9" stroke="#1e3a5f" stroke-width="2"/>
-  <text x="210" y="492" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a5f">5. Provider verification</text>
-  <text x="210" y="514" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Replay against the real API</text>
-  <text x="210" y="532" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Publish results back to the broker</text>
+  <rect x="40" y="380" width="340" height="72" rx="12" fill="#f1f5f9" stroke="#1e3a5f" stroke-width="2"/>
+  <text x="210" y="412" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a5f">4. Provider fetches pacts</text>
+  <text x="210" y="434" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Selectors: latest, branch, consumer…</text>
+  <path d="M210 452 v16" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
 
-  <text x="210" y="580" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#64748b">Optional next step: can-i-deploy</text>
-  <text x="210" y="602" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94a3b8">Safe to ship this version given who verified whom?</text>
+  <rect x="40" y="476" width="340" height="72" rx="12" fill="#f1f5f9" stroke="#1e3a5f" stroke-width="2"/>
+  <text x="210" y="508" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a5f">5. Provider verification</text>
+  <text x="210" y="530" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#475569">Replay against the real API</text>
 
-  <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
-      <path d="M0,0 L8,4 L0,8 z" fill="#64748b"/>
-    </marker>
-  </defs>
+  <!-- Verification results back to broker -->
+  <path d="M350 548 v-8" stroke="#64748b" stroke-width="2"/>
+  <path d="M350 540 L350 292" stroke="#64748b" stroke-width="2" fill="none"/>
+  <path d="M350 292 h-10" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="358" y="420" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#64748b" transform="rotate(90 358 420)">results</text>
+
+  <text x="210" y="600" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#64748b">Optional next step: can-i-deploy</text>
+  <text x="210" y="622" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94a3b8">Safe to ship this version given who verified whom?</text>
+  <text x="210" y="650" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#94a3b8">Both pipelines talk to the broker — publish, fetch, results</text>
 </svg>

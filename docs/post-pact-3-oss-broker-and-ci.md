@@ -35,16 +35,24 @@
     - [Primer for this post](#primer-for-this-post)
   - [3. Contracts trapped in one repo](#3-contracts-trapped-in-one-repo)
   - [4. What is a Pact Broker?](#4-what-is-a-pact-broker)
+    - [How the share path works](#how-the-share-path-works)
   - [5. Prefer an open-source broker over starting with PactFlow](#5-prefer-an-open-source-broker-over-starting-with-pactflow)
     - [When to move to PactFlow](#when-to-move-to-pactflow)
   - [6. In Action: a local open-source broker](#6-in-action-a-local-open-source-broker)
     - [What the broker UI shows (local walkthrough)](#what-the-broker-ui-shows-local-walkthrough)
+    - [Pact detail](#pact-detail)
+    - [The Matrix](#the-matrix)
+    - [Switching consumer versions](#switching-consumer-versions)
+    - [Consumer version in the HAL Browser](#consumer-version-in-the-hal-browser)
+    - [Provider version in the HAL Browser](#provider-version-in-the-hal-browser)
+    - [When verification fails](#when-verification-fails)
   - [7. In Action: consumer publishes](#7-in-action-consumer-publishes)
   - [8. In Action: provider verifies from the broker](#8-in-action-provider-verifies-from-the-broker)
   - [9. CI: start the broker in the pipeline](#9-ci-start-the-broker-in-the-pipeline)
     - [Docker Compose (demo)](#docker-compose-demo)
     - [Pipeline example (GitHub Actions)](#pipeline-example-github-actions)
   - [10. What still sits on the roadmap](#10-what-still-sits-on-the-roadmap)
+    - [Beyond the local compose stack](#beyond-the-local-compose-stack)
   - [11. Series wrap-up](#11-series-wrap-up)
   - [12. References](#12-references)
 
@@ -116,6 +124,8 @@ A **Pact Broker** is collaboration infrastructure for contracts:
 | **Branch / tag selectors** | Verify the right contract for `main` vs a feature branch |
 | **`can-i-deploy`** | Gate releases on the known verification matrix |
 
+### How the share path works
+
 Desktop readers can use the flowchart. On mobile, many themes render Mermaid poorly — use the vertical image underneath.
 
 ```mermaid
@@ -133,11 +143,20 @@ flowchart LR
       PV[Provider verification]
       FET --> PV
     end
-    PUB --> PB
-    PB --> FET
+    PUB -->|publish| PB
+    FET -->|fetch| PB
+    PV -->|verification results| PB
 ```
 
 ![Sharing contracts via a Pact Broker — vertical diagram for mobile](images/pact-broker-flow-mobile.svg)
+
+How to read the flow:
+
+1. On the **consumer** side, contract tests record what the caller needs, then the pipeline **publishes** that pact to the broker (with a consumer version and branch).  
+2. The **broker** stores the pact — it does not run the API; it is the shared shelf both teams use.  
+3. On the **provider** side, CI **fetches** the relevant pacts from the broker (by latest, branch, or consumer selectors), runs **provider verification** against the real service, and **publishes verification results** back to the broker.  
+
+Both pipelines point at the broker: publish in, fetch out, results back. That matrix is what later steps like `can-i-deploy` ask.
 
 Local files remain useful for tutorials. The broker is the real **share path**.
 
@@ -158,7 +177,7 @@ Stay on OSS while publish / verify / `can-i-deploy` work and your team can run P
 
 | Signal | Why PactFlow may help |
 |--------|------------------------|
-| **No one wants to own broker ops** | Backups, upgrades, TLS, multi-env HA become someone’s day job |
+| **No one wants to own broker ops** | Backups, upgrades, TLS, multi-env high availability (HA) become someone’s day job |
 | **Many teams, shared auth** | SSO, roles, and audit trails matter more than a single compose stack |
 | **You need a clearer product UI** | Non-specialists need to browse pacts, failures, and deployment status without learning the OSS UI |
 | **You want managed extras** | Features and support that sit on top of the broker (check current PactFlow docs — they change over time) |
@@ -202,43 +221,55 @@ Then run the broker tests:
 dotnet test tests/Catalog.ContractTests/Catalog.ContractTests.csproj -- --filter-class "*BrokerTests"
 ```
 
-That runs two tests: consumer **generate + publish**, then provider **verify from the broker** and publish results. Refresh the UI:
+That runs two tests: consumer **generate + publish**, then provider **verify from the broker** and publish results. Refresh the UI and walk the screens below.
 
-1. **Pact detail** — open the document icon for WebApp / Catalog.API. You see the interaction description, provider state, and a green **verified** badge once provider verify has run. Version labels come from `PACT_BROKER_CONSUMER_VERSION` / `PACT_BROKER_PROVIDER_VERSION` (defaults: `demo`).
+### Pact detail
+
+Open the document icon for WebApp / Catalog.API. You see the interaction description, provider state, and a green **verified** badge once provider verify has run. Version labels come from `PACT_BROKER_CONSUMER_VERSION` / `PACT_BROKER_PROVIDER_VERSION` (defaults: `demo`).
 
 ![Pact detail for WebApp version demo — verified](images/pact-broker/03b-pact-detail-demo.png)
 
-2. **The Matrix** — open the grid icon. Rows show which **consumer version** was verified against which **provider version**, with branches (for example `main` vs `feature/demo`). Green **Pact verified** cells mean that pair succeeded.
+### The Matrix
+
+Open the grid icon. Rows show which **consumer version** was verified against which **provider version**, with branches (for example `main` vs `feature/demo`). Green **Pact verified** cells mean that pair succeeded.
 
 ![Matrix — consumer/provider versions and branches](images/pact-broker/02-matrix-versions.png)
 
-3. **Switch versions** — on The Matrix, change the consumer selector from **All versions** to **Version number…**, enter `demo`, and submit. The table narrows to that consumer version only (still showing which provider versions verified it). Publish again with another version (for example `PACT_BROKER_CONSUMER_VERSION=demo-v2`) and you get a second pact page / more matrix rows — same contract shape, different version labels.
+### Switching consumer versions
+
+On The Matrix, change the consumer selector from **All versions** to **Version number…**, enter `demo`, and submit. The table narrows to that consumer version only (still showing which provider versions verified it). Publish again with another version (for example `PACT_BROKER_CONSUMER_VERSION=demo-v2`) and you get a second pact page / more matrix rows — same contract shape, different version labels.
 
 ![Matrix filtered to consumer version demo](images/pact-broker/05-matrix-filtered-demo.png)
 
 ![Same pact for WebApp version demo-v2](images/pact-broker/03-pact-detail-demo-v2.png)
 
-4. **Consumer version (HAL) from The Matrix** — click a **Consumer Version** cell (for example `demo-v2`). The OSS UI opens the **HAL Browser** on `/pacticipants/WebApp/versions/demo-v2`. That is the machine-readable resource for that consumer build, not the pretty pact HTML page.
+### Consumer version in the HAL Browser
 
-   What you typically see:
+Click a **Consumer Version** cell (for example `demo-v2`). The OSS UI opens the **HAL Browser** on `/pacticipants/WebApp/versions/demo-v2`. That is the machine-readable resource for that consumer build, not the pretty pact HTML page.
 
-   | Area | Content |
-   |------|---------|
-   | **Properties** | `number` (version label), `createdAt` / `updatedAt` |
-   | **Embedded** | `branchVersions` (here `feature/demo`), tags if any |
-   | **Links** | `pb:pacticipant` → WebApp; `pb:pact-versions` → the published pact(s) for this version; latest verification results; tag / record-deployment / record-release hooks |
+What you typically see:
 
-   Follow `pb:pact-versions` to jump to the pact JSON (or the HTML pact page from there).
+| Area | Content |
+|------|---------|
+| **Properties** | `number` (version label), `createdAt` / `updatedAt` |
+| **Embedded** | `branchVersions` (here `feature/demo`), tags if any |
+| **Links** | `pb:pacticipant` → WebApp; `pb:pact-versions` → the published pact(s) for this version; latest verification results; tag / record-deployment / record-release hooks |
+
+Follow `pb:pact-versions` to jump to the pact JSON (or the HTML pact page from there).
 
 ![HAL Browser — consumer version WebApp / demo-v2](images/pact-broker/06-hal-consumer-version.png)
 
-5. **Provider version (HAL) from The Matrix** — click a **Provider Version** cell (for example Catalog.API `demo-v2`). Same HAL Browser shape on `/pacticipants/Catalog.API/versions/demo-v2`: properties, branch, tags, deployment links.
+### Provider version in the HAL Browser
 
-   Difference that matters: a **provider** version usually has **empty** `pb:pact-versions` — consumers publish pacts; providers publish **verification results**. From here you still see which branch this provider build belongs to and can record deployments when you use environments.
+Click a **Provider Version** cell (for example Catalog.API `demo-v2`). Same HAL Browser shape on `/pacticipants/Catalog.API/versions/demo-v2`: properties, branch, tags, deployment links.
+
+Difference that matters: a **provider** version usually has **empty** `pb:pact-versions` — consumers publish pacts; providers publish **verification results**. From here you still see which branch this provider build belongs to and can record deployments when you use environments.
 
 ![HAL Browser — provider version Catalog.API / demo-v2](images/pact-broker/07-hal-provider-version.png)
 
-6. **When verification fails** — if the provider cannot honour a published pact, verify fails and the broker records that result. The UI marks the pact and the matching Matrix row as failed (you can drill into the verification result for the mismatch). That is the point: incompatible versions show up before you promote a build.
+### When verification fails
+
+If the provider cannot honour a published pact, verify fails and the broker records that result. The UI marks the pact and the matching Matrix row as failed (you can drill into the verification result for the mismatch). That is the point: incompatible versions show up before you promote a build.
 
 ![Pact detail after a failed verification](images/pact-broker/09-pact-detail-failed.png)
 
@@ -369,7 +400,16 @@ File-based consumer/provider tests still run in the same suite. Broker publish/v
 
 ## 10. What still sits on the roadmap
 
-This demo is enough to learn publish, verify, and “start the broker in CI.” A shared environment for many teams usually needs a few more steps: publish with the official **`pact-broker` CLI** instead of an ad-hoc HTTP helper, put **auth and secrets** on any broker that is not a throwaway compose stack, and gate releases with **`can-i-deploy`** so you ship only when the verification matrix says it is safe. Once consumer and provider live in separate repos, split their pipelines too — each side publishes or verifies on its own schedule, still through the same broker.
+This demo is enough to learn publish, verify, and “start the broker in CI.”
+
+### Beyond the local compose stack
+
+A shared environment for many teams usually needs a few more steps:
+
+- Publish with the official **`pact-broker` CLI** instead of an ad-hoc HTTP helper  
+- Put **auth and secrets** on any broker that is not a throwaway compose stack  
+- Gate releases with **`can-i-deploy`** so you ship only when the verification matrix says it is safe  
+- Once consumer and provider live in separate repos, **split their pipelines** — each side publishes or verifies on its own schedule, still through the same broker
 
 ---
 
