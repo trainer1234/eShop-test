@@ -37,6 +37,7 @@
   - [4. What is a Pact Broker?](#4-what-is-a-pact-broker)
     - [How the share path works](#how-the-share-path-works)
   - [5. Prefer an open-source broker over starting with PactFlow](#5-prefer-an-open-source-broker-over-starting-with-pactflow)
+    - [Consumer-driven (OSS broker) vs bi-directional (PactFlow)](#consumer-driven-oss-broker-vs-bi-directional-pactflow)
     - [When to move to PactFlow](#when-to-move-to-pactflow)
   - [6. In Action: a local open-source broker](#6-in-action-a-local-open-source-broker)
     - [What the broker UI shows (local walkthrough)](#what-the-broker-ui-shows-local-walkthrough)
@@ -166,14 +167,33 @@ Local files remain useful for tutorials. The broker is the real **share path**.
 
 | Option | Role |
 |--------|------|
-| **[Open-source Pact Broker](https://github.com/pact-foundation/pact_broker)** | Self-host (`pactfoundation/pact-broker` + PostgreSQL). Free; you own ops. Enough for publish / verify / `can-i-deploy`. |
-| **[PactFlow](https://pactflow.io/)** | Commercial/managed fork — stronger UI, SSO, teams, and extras beyond the OSS core. Optional later; not required for the core workflow. |
+| **[Open-source Pact Broker](https://github.com/pact-foundation/pact_broker)** | Self-host (`pactfoundation/pact-broker` + PostgreSQL). Free; you own ops. **Consumer-driven** publish / verify / `can-i-deploy`. |
+| **[PactFlow](https://pactflow.io/)** | Commercial/managed fork — stronger UI, SSO, teams, and **bi-directional** contract checks (consumer pacts + provider specs). Optional later; not required for the core workflow. |
 
 Start with the **open-source** broker unless your organisation already wants a managed product. Contract testing does not require PactFlow.
 
+### Consumer-driven (OSS broker) vs bi-directional (PactFlow)
+
+Post 1 listed three flavours: provider-driven, consumer-driven, and bi-directional. The **broker product** you choose sits on top of that choice.
+
+| | **Open-source Pact Broker** (this post) | **PactFlow** |
+|--|------------------------------------------|--------------|
+| **Contract style** | **Consumer-driven** | **Bi-directional** (and still supports consumer-driven) |
+| **What is published** | Consumer pacts (what callers need) + provider verification results | Consumer pacts **and** a provider contract (for example an OpenAPI / provider spec) |
+| **How compatibility is judged** | Provider **replays** each consumer pact against the real API | Consumer expectations are also **cross-checked** against the provider’s own published shape — both directions must agree |
+| **Who leads day to day** | Callers author; providers prove | Both sides bring an artefact; the platform compares them |
+| **Ops** | You host Postgres + the broker image | Managed product (SSO, teams, richer UI, extras) |
+
+In plain terms:
+
+- With the **OSS broker**, WebApp still writes the pact and Catalog still verifies it. The broker’s job is to **store and share** that consumer-driven loop across pipelines (`can-i-deploy` reads the verification matrix). That is the same CDC idea as Posts 1–2 — only the share path changed from a local JSON file to a server.  
+- With **PactFlow bi-directional**, you keep consumer pacts, but you can also publish a **provider-owned** contract (often from OpenAPI). The platform checks “does this consumer expect something the provider never promised?” and “does the provider still cover what consumers need?” without only relying on a live replay for that comparison. Useful when many teams already live on schemas *and* pacts.
+
+This demo stays on the **OSS consumer-driven** path on purpose: publish → verify → results on a self-hosted broker. You learn the shared shelf without buying a product. Bi-directional is an upgrade path when your org already owns provider specs and wants that second check — not a prerequisite for the loops in this series.
+
 ### When to move to PactFlow
 
-Stay on OSS while publish / verify / `can-i-deploy` work and your team can run Postgres + the broker image. Consider **PactFlow** when the pain is no longer “we need a broker,” but “we need to operate contracts at org scale”:
+Stay on OSS while publish / verify / `can-i-deploy` work and your team can run Postgres + the broker image. Consider **PactFlow** when the pain is no longer “we need a broker,” but “we need to operate contracts at org scale” — including when you want **bi-directional** checks against a provider spec, not only consumer-driven verify:
 
 | Signal | Why PactFlow may help |
 |--------|------------------------|
@@ -181,8 +201,9 @@ Stay on OSS while publish / verify / `can-i-deploy` work and your team can run P
 | **Many teams, shared auth** | SSO, roles, and audit trails matter more than a single compose stack |
 | **You need a clearer product UI** | Non-specialists need to browse pacts, failures, and deployment status without learning the OSS UI |
 | **You want managed extras** | Features and support that sit on top of the broker (check current PactFlow docs — they change over time) |
+| **You need bi-directional checks** | Consumer pacts alone are not enough — you also want provider OpenAPI (or similar) compared in the platform |
 
-Moving later is fine: consumer publish and provider verify still talk to a broker URL; you mainly change hosting, auth, and how people explore results. Do not wait for PactFlow before learning the loop in this post.
+Moving later is fine: consumer publish and provider verify still talk to a broker URL; you mainly change hosting, auth, how people explore results, and whether you add bi-directional artefacts. Do not wait for PactFlow before learning the consumer-driven loop in this post.
 
 ---
 

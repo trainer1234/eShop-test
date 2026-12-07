@@ -35,6 +35,7 @@
     - [Before you read — quick primer](#before-you-read--quick-primer)
   - [3. Integration tests vs contract tests](#3-integration-tests-vs-contract-tests)
   - [4. What is contract testing?](#4-what-is-contract-testing)
+    - [Flavours of contract testing](#flavours-of-contract-testing)
   - [5. What is Pact?](#5-what-is-pact)
   - [6. The Pact workflow](#6-the-pact-workflow)
     - [What does a pact file look like?](#what-does-a-pact-file-look-like)
@@ -55,9 +56,11 @@
 
 What if every test in *your* service passes, CI is green, you merge… and two days later someone else’s app fails in staging on *your* JSON?
 
-That is a different kind of bug from “our database query is wrong.” Your service still works — for itself. Another team already coded against a field name, a nested object, or a status code you treated as private detail. You renamed or dropped it because nothing *inside* your codebase used it anymore. Their client still did.
+That is a different kind of bug from a failure *inside* your own service. Your API still works — for itself. Another team already coded against a field name, a nested object, or a status code you treated as private detail. You renamed or dropped it because nothing *inside* your codebase used it anymore. Their client still did.
 
-This shows up often between a **product API** and a **storefront** (or any caller). We will walk through it on a real codebase: **[eShop-test](https://github.com/trainer1234/eShop-test)**, a fork of Microsoft’s [eShop](https://github.com/dotnet/eShop) with contract tests added. In that repo, **Catalog.API** is the product API and **WebApp** is the storefront. Imagine Catalog ships a clean change — unit tests and API integration tests all pass — then WebApp breaks because a catalog item field was renamed, or `catalogBrand` disappeared from the payload. Catalog still returned *a* valid product. It no longer returned the shape WebApp deserializes.
+This shows up wherever one service owns a payload and another team consumes it — microservices, Backend-for-Frontend (BFF) layers calling APIs, mobile apps talking to backends. A common case is a **product API** and a **storefront** (or any caller): the API ships a “clean” change, its own tests stay green, and the storefront breaks because a field was renamed or dropped.
+
+We will walk through that pattern on a real codebase: **[eShop-test](https://github.com/trainer1234/eShop-test)**, a fork of Microsoft’s [eShop](https://github.com/dotnet/eShop) with contract tests added. In that repo, **Catalog.API** is the product API and **WebApp** is the storefront. Imagine Catalog’s unit and API integration tests all pass — then WebApp fails because a catalog item field was renamed, or `catalogBrand` disappeared from the payload. Catalog still returned *a* valid product. It no longer returned the shape WebApp deserializes.
 
 The missing piece is not “more tests inside Catalog.” It is a shared agreement at the boundary: what callers depend on, and proof the API still honours it.
 
@@ -117,14 +120,29 @@ A **contract** is not a Word document. It is a precise description of interactio
 - Expected status and response body shape  
 - Or, for messaging, the payload a subscriber expects to deserialize  
 
-Pact’s flavour is **consumer-driven**: the **caller** authors that description from real client code, then the **provider** runs verification against the real API. Authoring without verification is incomplete; verification without consumer intent invents a contract nobody uses.
+Why bother? Callers usually talk to a **fake** of the other service in their own tests so suites stay fast. That fake goes stale when the real service changes — and your green suite will not notice. Contract tests close that gap by checking the real collaborator still matches what the caller coded against (see Fowler’s [Contract Test](https://martinfowler.com/bliki/ContractTest.html)). Go one step further: give the provider team that same list of expectations so *their* build runs it too. That pattern is called [consumer-driven contracts](https://martinfowler.com/articles/consumerDrivenContracts.html). If they break what you need, *their* pipeline fails — you do not discover it later in staging.
 
-| Approach | Who leads? | Both sides? | Risk |
-|----------|------------|-------------|------|
-| Provider-first OpenAPI | Provider publishes a large surface | Spec ± generated clients | Consumers couple to unused fields; specs drift from reality |
-| Consumer-driven (Pact) | Consumers publish what they *use* | Consumer tests **and** provider verify | Provider must satisfy multiple pacts; unused surface can evolve |
+### Flavours of contract testing
 
-OpenAPI remains valuable for documentation and codegen. Pact answers a narrower, sharper question: **compatibility with known consumers**, proven on the provider.
+Teams usually land in one of these patterns (names vary by tool):
+
+| Approach | Who leads? | What gets checked | Risk / note |
+|----------|------------|-------------------|-------------|
+| **Provider-driven** (schema / OpenAPI) | Provider publishes the full API shape (every path, field, and status they document) | Spec ± generated clients | Consumers may couple to unused fields; specs can drift from runtime behaviour |
+| **Consumer-driven** (Pact) | Consumers publish what they *use* | Consumer tests **and** provider verify | Provider must satisfy multiple pacts; API parts no consumer depends on can still change freely |
+| **Bi-directional** | Both sides contribute artefacts | Consumer expectations cross-checked against a provider spec (common in managed tooling) | Useful at org scale; not required to learn the first Pact loop |
+
+**Provider-driven in one glance** — the API team publishes the contract first (OpenAPI or similar). Consumers then check that their clients still match that published shape.
+
+![Provider-driven contract testing overview](images/contract-testing-provider-driven.png)
+
+**Consumer-driven in one glance** — callers write what they need; that becomes the pact; the provider proves it can still honour those expectations (this series).
+
+![Consumer-driven contract testing with Pact](images/contract-testing-consumer-driven.jpg)
+
+Pact’s flavour is **consumer-driven**: the **caller** authors the description from real client code, then the **provider** runs verification against the real API. Authoring without verification is incomplete; verification without consumer intent invents a contract nobody uses.
+
+OpenAPI remains valuable for documentation and codegen. Pact answers a narrower, sharper question: **compatibility with known consumers**, proven on the provider. Bi-directional approaches (mentioned again with brokers in Post 3) build on that idea when you also want a provider-owned spec in the loop.
 
 ---
 
@@ -176,22 +194,28 @@ sequenceDiagram
 
 *Same flow as the sequence diagram: consumer tests talk to a mock, write a pact file (or publish to a broker), then the provider verifier replays that contract against real Catalog.API. PNG fallback: [`images/pact-workflow-mobile.jpg`](images/pact-workflow-mobile.jpg).*
 
-**Local loop (this post):**
+Think of it as two short checklists.
 
-1. Run consumer tests → write `pacts/WebApp-Catalog.API.json`.  
-2. Run provider verification → host Catalog and replay that file.  
+**What you will do in this post (one machine, one repo)**
 
-**Pact file naming (convention):** Pact writes  
-`{consumer-name}-{provider-name}.json`  
-using the names you pass to `Pact.V4(...)`. Here that is `WebApp` + `Catalog.API` → `WebApp-Catalog.API.json`. Keep those names stable — they identify the contract in brokers, reports, and `can-i-deploy`. HTTP and messaging pairs often use **different** name pairs (for example `Webhooks.API` / `Catalog.API.Messaging`) so the files (and broker entries) stay separate.
+1. Run the **consumer** tests. They talk to a Pact mock, not the real Catalog API. When they pass, Pact saves a JSON file — here `pacts/WebApp-Catalog.API.json`. That file *is* the contract.  
+2. Run **provider verification**. Start the real Catalog API, load that JSON, and replay every request in it. If Catalog’s real responses still match what WebApp expected, verification passes.
 
-**In the real world:** that JSON is usually a **CI artifact**, not something teams rely on committing forever. Consumer pipelines **publish** it to a Pact Broker; provider pipelines **fetch** it from there. A repo-local `pacts/` folder is fine for learning and demos (as in this post); sharing via git does not scale once consumer and provider live on different repos or release trains (Post 3).
+**How the file gets its name**
 
-**Team loop (Post 3):**
+Pact names the file from the two party names you give it: `{consumer}-{provider}.json`. We use `WebApp` and `Catalog.API`, so you get `WebApp-Catalog.API.json`. Keep those names stable — tools and brokers treat them as the identity of this pair. If you also have message contracts, use a different pair of names (for example `Webhooks.API` and `Catalog.API.Messaging`) so HTTP and messaging stay as separate contracts.
 
-1. Consumer CI publishes the pact to a broker.  
-2. Provider CI fetches relevant pacts and verifies.  
-3. Optionally gate deploys with `can-i-deploy`.
+**What teams do later (Post 3)**
+
+You do not need a broker to learn the loop above. A local `pacts/` folder is enough for this article.
+
+In the real world, that JSON is usually a build output, not something everyone commits forever. Instead:
+
+1. The **consumer** pipeline uploads the pact to a **Pact Broker** (a shared server for contracts).  
+2. The **provider** pipeline downloads the pacts it must honour and runs verification.  
+3. Optionally, before release, ask the broker “is this version safe to deploy?” (`can-i-deploy`).
+
+Same two sides — consumer writes expectations, provider proves them — just shared through a broker instead of a file on disk.
 
 ### What does a pact file look like?
 
@@ -301,7 +325,7 @@ dotnet test tests/Catalog.ContractTests/Catalog.ContractTests.csproj
 
 ### Setup
 
-Keep the first example **fully explicit** — hard-coded consumer/provider names and pact folder. Shared helpers come in Post 2 once the ideas are clear.
+`PactConfig` sets where to write the pact JSON (`PactDir`) and the log level (`LogLevel` — how much detail Pact prints while the test runs). `Pact.V4("WebApp", "Catalog.API", …)` names the two parties — consumer first, provider second — and `.WithHttpInteractions()` tells Pact this contract is HTTP (not messaging).
 
 ```csharp
 var config = new PactConfig
@@ -317,7 +341,7 @@ var pact = Pact
 
 ### One interaction
 
-This block is the “menu item”: the request WebApp will send, and the response shape it needs. Paths, query strings, and headers are written out on purpose.
+This block describes one interaction: the HTTP request WebApp will send, and the response it expects back — method, path, query, headers, status, and JSON body.
 
 ```csharp
 pact
@@ -342,8 +366,10 @@ pact
     });
 ```
 
-`Given(...)` is the **provider state** — a setup label the provider must understand later (seed item `1`).  
-`Match.Type` / `Match.Integer` / `Match.Decimal` are light **matchers**: “same shape,” not “this hoodie name forever.” Post 2 goes deeper; for now, know they keep the first pact from being a fragile screenshot of JSON.
+Two details matter in that snippet:
+
+- **`Given(...)`** — the **provider state**. A named setup the provider must apply before replaying this interaction (make sure catalog item `1` exists). When Catalog verifies the pact later, it looks up that name and seeds the data.  
+- **`Match.Type` / `Match.Integer` / `Match.Decimal`** — **matchers**. They say “a string / int / decimal goes here,” using the sample values only as examples. So a renamed product title does not fail the contract as long as the field is still a string. Post 2 covers matchers in more depth.
 
 ### Drive the real client
 
@@ -361,7 +387,7 @@ await pact.VerifyAsync(async ctx =>
 });
 ```
 
-`CreateCatalogService` is a small test helper that builds an `HttpClient` pointed at the mock server (same idea as WebApp’s client). The important part for this post: the **pact interaction itself** stays hard-coded and readable.
+`CreateCatalogService` is a small test helper that builds an `HttpClient` pointed at the mock server (same idea as WebApp’s client). 
 
 ---
 
@@ -369,23 +395,23 @@ await pact.VerifyAsync(async ctx =>
 
 Consumer tests alone only prove “WebApp works against a stub.” **Provider verification** closes the loop: replay the saved conversation against the real Catalog API.
 
-The demo hosts Catalog’s HTTP endpoints with an in-memory repository and a `/provider-states` endpoint (the verifier asks Catalog to apply each `Given(...)` before a request — think “run this test setup on the API”).
+In the demo, Catalog runs as a small test host (in-memory data — no full production stack). Before each request from the pact, the verifier calls a special URL on that host, `/provider-states`, and asks it to apply the matching `Given(...)` (for example: create item `1`). Then it sends the real HTTP request and checks the response.
 
 ```csharp
 var pactFile = new FileInfo(@"..\..\..\pacts\WebApp-Catalog.API.json");
 
 verifier
-    .WithHttpEndpoint(_host.ServerUri)
-    .WithFileSource(pactFile)
+    .WithHttpEndpoint(_host.ServerUri)   // real Catalog base URL
+    .WithFileSource(pactFile)            // load the pact WebApp wrote
     .WithProviderStateUrl(new Uri(_host.ServerUri, "/provider-states"))
-    .Verify();
+    .Verify();                           // replay every interaction
 ```
 
-If Catalog no longer returns `catalogBrand.brand` as a string, verification fails — even if Catalog’s functional tests still pass.
+Line by line: point the verifier at Catalog, load `WebApp-Catalog.API.json`, tell it where provider states are handled, then run. If Catalog’s real JSON no longer matches what WebApp expected (for example `catalogBrand.brand` is missing or not a string), **verification fails** — even when Catalog’s own unit or API tests are still green.
 
-**Ordering tip:** consumer tests write the file; provider tests read it. The demo assembly disables parallelization and prefixes provider classes with `Verify` so they sort after `Consumer*` when run together.
+**Run order.** The consumer test must run first so the pact file exists; the provider test reads that file. In this demo project, tests are not parallelized, and provider test class names start with `Verify…` so they sort after the consumer tests when you run the whole project.
 
-**Demo-only:** committing `pacts/*.json` makes provider verify convenient in a fresh clone. In multi-repo life you will publish to a broker instead (Post 3).
+**About committing the JSON.** The demo keeps `pacts/*.json` in git so a fresh clone can verify without re-running the consumer first. That is convenient for learning. Real multi-repo teams usually upload the file to a Pact Broker instead (Post 3).
 
 ---
 
@@ -428,6 +454,11 @@ Next, we go deeper on writing contracts that fail for the right reasons: **match
 - [trainer1234/eShop-test](https://github.com/trainer1234/eShop-test)  
 - `tests/Catalog.ContractTests/Consumer/CatalogServiceConsumerTests.cs`  
 - `tests/Catalog.ContractTests/Provider/VerifyCatalogApiProviderTests.cs`  
+
+**Concepts**
+
+- [Martin Fowler — Contract Test](https://martinfowler.com/bliki/ContractTest.html)  
+- [Ian Robinson — Consumer-Driven Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html) (on martinfowler.com)  
 
 **Pact**
 
